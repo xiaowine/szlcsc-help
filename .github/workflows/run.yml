@@ -11,17 +11,16 @@ on:
   workflow_dispatch: # Manual trigger
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     env:
       SITE_HOST: szlcsc-help.xiaowine.cc
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
+    outputs:
+      artifact_name: ${{ env.PAGES_ARTIFACT }}
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -60,11 +59,22 @@ jobs:
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          name: github-pages-${{ github.run_attempt }}
+          name: ${{ env.PAGES_ARTIFACT }}
           path: dist/
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
         with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+          # 仅重跑部署时，沿用成功构建时的产物名称。
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
