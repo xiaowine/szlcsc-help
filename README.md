@@ -1,62 +1,107 @@
 # 立创商城优惠券助手
 
-[![Deploy to GitHub Pages](https://github.com/xiaowine/szlcsc-help/actions/workflows/run.yml/badge.svg)](https://github.com/xiaowine/szlcsc-help/actions/workflows/run.yml)
+[![GitHub Pages 部署状态](https://github.com/xiaowine/szlcsc-help/actions/workflows/run.yml/badge.svg)](https://github.com/xiaowine/szlcsc-help/actions/workflows/run.yml) [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-帮助用户从立创商城领券中心快速筛选、了解优惠券信息的网站工具。
+买元器件时，先按品类找有券的品牌，再按预算比较满减。你可以直接在网页上查，也可以让 AI 帮你跨分类筛选。
 
-## 项目简介
+**[打开优惠券助手](https://szlcsc-help.xiaowine.cc/)** · [试查贴片电容](https://szlcsc-help.xiaowine.cc/?category=贴片电容%28MLCC%29) · [AI 帮选](#ai-帮选) · [公开数据](#公开数据) · [本地开发](#本地开发)
 
-立创商城的优惠券每月更新，品牌繁多且大多数用户并不熟悉。本工具自动抓取并过滤优惠券数据，按领取人数排序展示，方便用户快速找到高性价比的券。
+## 网页查券
 
-## 筛选条件
+1. **找分类。** 输入「电容」「MCU」等关键词，选择你需要的器件分类。分类可以按名称、品牌数或领取数排序。
+2. **比满减。** 分类里的券按领取人数从高到低排列。同一品牌可能有多张券，留意门槛、面额和学生认证等限制。
+3. **去商城核实。** 点击优惠券打开品牌商品页，在立创商城领券中心领取。分类只表示品牌经营范围，具体型号能否用券以结算页为准。
 
-- 排除新人专享优惠券
-- 仅显示门槛与面额之差不超过 15 元的品牌优惠券
+**怎么看「最低实付」？** 以满 16 元减 15 元的商品券为例，符合条件的商品刚好满 16 元时，最低实付 1 元。如果买了 20 元，用券后应付 5 元，另计运费。运费券只能抵扣运费。
 
-## 特点
+![搜索电容后查看贴片电容分类下各品牌的优惠券、满减门槛和领取人数](pic/preview1.png)
 
-- 自动筛选并按领取人数排序
-- 分类浏览 + 关键词搜索
-- 数据定期自动更新
-- 移动端适配
+## AI 帮选
 
-## 自动更新
+在网页顶部点击 **AI 帮选**，可以复制根据当前分类生成的问题。也可以直接告诉助手你想买什么、预算多少、需要排除哪些券。
 
-通过 GitHub Actions 驱动，构建产物自动部署到 GitHub Pages：
+> 帮我找立创商城电容或电阻的品牌券，排除学生券，最低实付不超过 1 元。按面额从高到低列出前 5 张，附上品牌链接和数据更新时间。
 
-- 每月 1–7 号每天 9 点运行一次
-- 每周二、周五各运行一次
+### 安装到 AI 助手
 
-## 在线访问
+如果已安装 Node.js 和 `npx`，在项目目录运行以下命令，按提示选择助手和安装范围。
 
-[szlcsc-help.xiaowine.cc](https://szlcsc-help.xiaowine.cc/)
+```sh
+npx skills add xiaowine/szlcsc-help --skill szlcsc-coupons
+```
 
-## 用 AI 助手筛选优惠券
+安装后打开新会话，让助手使用 `szlcsc-coupons` 查券。技能通过公开数据比较优惠，无需提供商城账号，也不会代领或下单。
 
-点击网站顶部的 **AI 帮选**，复制根据当前分类生成的问题，下载 [SKILL.md](skills/szlcsc-coupons/SKILL.md)，将两者一起发给能联网并处理完整 JSON 的 AI 助手。直接使用文件无需安装 Python 或 Node.js。想长期使用时，可在同一面板查看项目安装路径或复制安装命令。
+### 免安装试用
 
-> 按这个技能查立创商城的电容和电阻品牌券，排除学生券，最低实付不超过 1 元，按面额从高到低列出前 5 张，附上品牌链接和数据更新时间。
-
-网站和技能共用[优惠券明细](https://szlcsc-help.xiaowine.cc/data/coupon_details.json)。明细提供北京时间 `updated_at`、总券数 `total` 和按领取人数降序排列的 `coupons`。每张券保留品牌、分类、活动、满减和领取人数，跨分类只计一次。同一品牌的不同券分别保留。
-
-**已有接口使用者请注意**，`coupon_details.json` 的顶层结构已变更。原来按分类名读取数组的程序，请改为遍历 `coupons`，通过每张券的 `catalog_groups` 匹配分类。空数组表示暂未获取到该品牌的分类。
-
-金额单位为元。最低实付按刚好达到门槛计算，运费券的最低商品实付为 `null`。技能只查询和比较优惠券，具体型号能否使用、领取资格及有效期以商城为准。
-
-## 声明
-
-本项目仅用于辅助选择优惠券，不涉及任何商业行为。数据来源于立创商城领券中心，如有侵权请联系删除。
-
-## 网页预览
+在 **AI 帮选 → 下载文件** 中下载 [SKILL.md](skills/szlcsc-coupons/SKILL.md)，把文件和问题一起发给能联网并处理完整 JSON 的 AI 助手。技能本身只有 Markdown 说明，无需安装 Python 或 Node.js。
 
 <details>
-<summary>展开查看</summary>
+<summary>查看手机端 AI 帮选界面</summary>
 
-![网页预览1](/pic/preview1.png)
-![网页预览2](/pic/preview2.png)
+<img src="pic/preview2.png" width="320" alt="手机端 AI 帮选面板，可复制查券问题、安装命令或下载技能文件">
 
 </details>
 
-## 项目统计
+## 收录范围与更新
 
-[![Star History Chart](https://api.star-history.com/svg?repos=xiaowine/szlcsc-help&type=Timeline)](https://star-history.com/#xiaowine/szlcsc-help&Timeline)
+数据来自立创商城领券中心。本站收录券名含「品牌」、用券门槛与面额之差不超过 15 元的券，排除新人专享券和 PLUS 分组。部分券有学生认证等资格要求。
+
+[GitHub Actions](.github/workflows/run.yml) 按北京时间在每月 1–7 日的 09:18 和每周二、周五的 09:28 启动同步，再将网站和数据发布到 GitHub Pages。页面底部显示最近一次同步时间。领取人数反映热度，剩余名额、有效期及叠加规则请以商城为准。
+
+## 公开数据
+
+以下文件可直接通过 HTTP GET 读取，无需登录。
+
+| 文件 | 内容 |
+| --- | --- |
+| [coupon_details.json](https://szlcsc-help.xiaowine.cc/data/coupon_details.json) | 网站和 Skill 共用的完整明细。每张券只出现一次，同品牌的不同券分别保留。 |
+| [simple_coupon_details.json](https://szlcsc-help.xiaowine.cc/data/simple_coupon_details.json) | 以品牌 ID 为键的简表，每个品牌仅保留领取人数最多的一张券。 |
+| [run_time.txt](https://szlcsc-help.xiaowine.cc/data/run_time.txt) | 最近一次同步时间，采用北京时间。 |
+
+### 明细格式
+
+`coupon_details.json` 顶层包含更新时间 `updated_at`、券数 `total` 和按领取人数降序排列的 `coupons` 数组。金额单位为元。
+
+| 券字段 | 含义 |
+| --- | --- |
+| `brand_id`、`brand_name` | 品牌 ID 和名称 |
+| `coupon_name`、`activity_name` | 券名与所属活动，可用于识别券种和资格限制 |
+| `min_order_amount`、`coupon_amount` | 用券门槛和面额 |
+| `min_order_after_discount` | 刚好达到门槛时的商品实付，运费券为 `null` |
+| `receive_customer_num` | 已领取人数 |
+| `catalog_groups` | 品牌关联的分类列表，空数组表示未获取到分类 |
+
+> **旧版接口迁移**　原先使用 `data[分类名]` 取券的程序，请改为从 `data.coupons` 中筛选 `catalog_groups` 包含该分类的记录。跨分类统计时直接按券计数，统计品牌数时按 `brand_id` 去重。
+
+## 本地开发
+
+以下命令在仓库根目录运行，使用与部署流程一致的 Node.js 24 和 pnpm 9。优惠券数据在构建时生成，首次启动前需要准备明细文件。
+
+```sh
+pnpm install --frozen-lockfile
+curl -fL https://szlcsc-help.xiaowine.cc/data/coupon_details.json -o data/coupon_details.json
+pnpm dev
+```
+
+只开发前端时，下载已发布的明细即可。需要重新同步商城数据时，运行 `pnpm run fetch`，它会生成上表中的三个文件。
+
+### 构建与预览
+
+```sh
+pnpm build
+pnpm preview
+```
+
+静态站点输出到 `dist/`。自行部署时，在构建前将 `SITE_URL` 设为站点根地址并运行 `pnpm run sitemap`，生成对应的 `sitemap.xml` 和 `robots.txt`。
+
+## 声明与许可
+
+本项目仅用于辅助选券，不涉及商业行为。如有数据或版权问题，请通过 [Issues](https://github.com/xiaowine/szlcsc-help/issues) 联系处理。项目代码采用 [Apache License 2.0](LICENSE)。
+
+<details>
+<summary>Star 历史</summary>
+
+[![Star 历史](https://api.star-history.com/svg?repos=xiaowine/szlcsc-help&type=Timeline)](https://star-history.com/#xiaowine/szlcsc-help&Timeline)
+
+</details>
