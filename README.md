@@ -31,17 +31,15 @@
 
 [szlcsc-help.xiaowine.cc](https://szlcsc-help.xiaowine.cc/)
 
-## 用 AI 助手筛选优惠券
+## AI 帮选（Skill）
 
-点击网站顶部的 **AI 帮选**，复制根据当前分类生成的问题，下载 [SKILL.md](skills/szlcsc-coupons/SKILL.md)，将两者一起发给能联网并处理完整 JSON 的 AI 助手。直接使用文件无需安装 Python 或 Node.js。想长期使用时，可在同一面板查看项目安装路径或复制安装命令。
+```sh
+npx skills add xiaowine/szlcsc-help --skill szlcsc-coupons
+```
 
-> 按这个技能查立创商城的电容和电阻品牌券，排除学生券，最低实付不超过 1 元，按面额从高到低列出前 5 张，附上品牌链接和数据更新时间。
+也可以免安装。点击网站顶部的 **AI 帮选**，下载 [SKILL.md](skills/szlcsc-coupons/SKILL.md)，把文件和问题一起发给能联网的 AI 助手。
 
-网站和技能共用[优惠券明细](https://szlcsc-help.xiaowine.cc/data/coupon_details.json)。明细提供北京时间 `updated_at`、总券数 `total` 和按领取人数降序排列的 `coupons`。每张券保留品牌、分类、活动、满减和领取人数，跨分类只计一次。同一品牌的不同券分别保留。
-
-**已有接口使用者请注意**，`coupon_details.json` 的顶层结构已变更。原来按分类名读取数组的程序，请改为遍历 `coupons`，通过每张券的 `catalog_groups` 匹配分类。空数组表示暂未获取到该品牌的分类。
-
-金额单位为元。最低实付按刚好达到门槛计算，运费券的最低商品实付为 `null`。技能只查询和比较优惠券，具体型号能否使用、领取资格及有效期以商城为准。
+> 帮我找立创商城的电容品牌券，排除学生券，最低实付不超过 1 元，按面额从高到低列出前 5 张。
 
 ## 声明
 
@@ -49,13 +47,9 @@
 
 ## 网页预览
 
-<details>
-<summary>展开查看</summary>
+![桌面端 · 贴片电容优惠券](/pic/preview1.png)
 
-![网页预览1](/pic/preview1.png)
-![网页预览2](/pic/preview2.png)
-
-</details>
+![手机端 · AI 帮选](/pic/preview2.png)
 
 ## 项目统计
 
