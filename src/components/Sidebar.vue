@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from "vue";
-import type { CouponData } from "../types";
+import type { CouponCategory } from "../types";
 import Icon from "./Icon.vue";
 
 const props = defineProps<{
-  categories: string[];
-  data: CouponData;
+  categories: Map<string, CouponCategory>;
   runTime: string;
   brandCount: number;
   loading: boolean;
@@ -22,30 +21,18 @@ type SortMode = "name" | "brand" | "receive";
 
 const sortMode = ref<SortMode>("name");
 
-function getTotal(coupons: CouponData[string]): number {
-  return coupons.reduce((s, c) => s + c.receive_customer_num, 0);
-}
-
-function getAvg(coupons: CouponData[string]): number {
-  return Math.round(getTotal(coupons) / coupons.length);
-}
-
 const filtered = computed(() => {
-  const list = props.search
-    ? props.categories.filter((c) => c.toLowerCase().includes(props.search))
-    : [...props.categories];
-
-  if (sortMode.value === "name") {
-    return list.sort((a, b) => a.localeCompare(b, "zh-CN"));
-  } else if (sortMode.value === "brand") {
-    return list.sort(
-      (a, b) => (props.data[b]?.length ?? 0) - (props.data[a]?.length ?? 0),
-    );
-  } else {
-    return list.sort(
-      (a, b) => getTotal(props.data[b] ?? []) - getTotal(props.data[a] ?? []),
-    );
+  const list = [];
+  for (const group of props.categories.values()) {
+    if (!props.search || group.name.toLowerCase().includes(props.search)) {
+      list.push(group);
+    }
   }
+  return list.sort((a, b) => {
+    if (sortMode.value === "brand") return b.brandIds.size - a.brandIds.size;
+    if (sortMode.value === "receive") return b.received - a.received;
+    return a.name.localeCompare(b.name, "zh-CN");
+  });
 });
 
 function formatNumber(num: number): string {
@@ -159,17 +146,17 @@ onMounted(() => {
       <template v-else>
         <button
           v-for="cat in filtered"
-          :key="cat"
+          :key="cat.name"
           class="sidebar-item"
-          :class="{ active: selected === cat }"
+          :class="{ active: selected === cat.name }"
           role="listitem"
-          @click="emit('update:selected', cat)"
+          @click="emit('update:selected', cat.name)"
         >
-          <span class="sidebar-item-name">{{ cat }}</span>
+          <span class="sidebar-item-name">{{ cat.name }}</span>
           <div class="sidebar-item-meta">
-            <span>{{ data[cat].length }} 品牌</span>
+            <span>{{ cat.brandIds.size }} 品牌</span>
             <span class="sidebar-item-avg"
-              >均领取{{ getAvg(data[cat]) }}张</span
+              >均领取{{ Math.round(cat.received / cat.coupons.length) }}张</span
             >
           </div>
         </button>
@@ -182,14 +169,14 @@ onMounted(() => {
     <div class="sidebar-footer">
       <div class="sidebar-stat">
         <Icon name="clock" />
-        <span>{{ runTime || "更新时间加载中…" }}</span>
+        <span>{{ loading ? "更新时间加载中…" : runTime || "更新时间未知" }}</span>
       </div>
       <div class="sidebar-stat">
         <Icon name="building" />
         <span>{{
-          brandCount > 0
-            ? `${brandCount} 个品牌 · ${categories.length} 个分类`
-            : "统计加载中…"
+          loading
+            ? "统计加载中…"
+            : `${brandCount} 个品牌 · ${categories.size} 个分类`
         }}</span>
       </div>
       <div class="sidebar-stat">

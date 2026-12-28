@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import type { CouponData } from './types'
+import { ref, shallowRef, computed, onMounted, onUnmounted } from 'vue'
+import type { CouponCategory, CouponSnapshot } from './types'
 import TopBar from './components/TopBar.vue'
 import Sidebar from './components/Sidebar.vue'
 import CouponPanel from './components/CouponPanel.vue'
 import InfoModal from './components/InfoModal.vue'
 
-const couponData = ref<CouponData>({})
-const runTime = ref('')
+const snapshot = shallowRef<CouponSnapshot>({ updated_at: '', total: 0, coupons: [] })
 const loading = ref(true)
 const errorMsg = ref('')
 
@@ -15,28 +14,27 @@ const searchTerm = ref('')
 const infoVisible = ref(false)
 const selectedCategory = ref<string | null>(null)
 
-const categories = computed(() => Object.keys(couponData.value))
-
-const brandCount = computed(() => {
-  const s = new Set<string>()
-  for (const cat of categories.value)
-    for (const c of couponData.value[cat])
-      s.add(c.brand_name)
-  return s.size
+const categories = computed(() => {
+  const groups = new Map<string, CouponCategory>()
+  // 快照已按领取人数降序排列，各分类只保存同一张券的引用。
+  for (const coupon of snapshot.value.coupons) {
+    for (const name of coupon.catalog_groups) {
+      let group = groups.get(name)
+      if (!group) {
+        group = { name, coupons: [], brandIds: new Set(), received: 0 }
+        groups.set(name, group)
+      }
+      group.coupons.push(coupon)
+      group.brandIds.add(coupon.brand_id)
+      group.received += coupon.receive_customer_num
+    }
+  }
+  return groups
 })
 
-const sortedCategories = computed(() =>
-  [...categories.value].sort((a, b) =>
-    getAvg(couponData.value[b]) - getAvg(couponData.value[a])
-  )
-)
-
-function getAvg(coupons: CouponData[string]): number {
-  return coupons.reduce((s, c) => s + c.receive_customer_num, 0) / coupons.length
-}
-
-const selectedCoupons = computed(() =>
-  selectedCategory.value ? couponData.value[selectedCategory.value] : []
+const brandCount = computed(() => new Set(snapshot.value.coupons.map(c => c.brand_id)).size)
+const selectedGroup = computed(() =>
+  selectedCategory.value ? categories.value.get(selectedCategory.value) : undefined
 )
 
 function updateSeo(category: string | null) {
@@ -57,7 +55,7 @@ function updateSeo(category: string | null) {
 function syncCategoryFromUrl() {
   const category = new URLSearchParams(window.location.search).get('category')
   selectedCategory.value =
-    category && categories.value.includes(category) ? category : null
+    category && categories.value.has(category) ? category : null
   updateSeo(selectedCategory.value)
 }
 
@@ -76,13 +74,13 @@ function onPopstate() {
 
 async function loadData() {
   try {
-    const [timeRes, dataRes] = await Promise.all([
-      // 数据每月更新，强制回源校验（命中 ETag/Last-Modified 时仅 304，不重下内容）
-      fetch('data/run_time.txt', { cache: 'no-cache' }),
-      fetch('data/coupon_details.json', { cache: 'no-cache' }),
-    ])
-    runTime.value = await timeRes.text()
-    couponData.value = await dataRes.json()
+    const response = await fetch('data/coupon_details.json', { cache: 'no-cache' })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const data: CouponSnapshot = await response.json()
+    if (!Array.isArray(data.coupons) || data.coupons.length !== data.total) {
+      throw new Error('优惠券明细格式错误')
+    }
+    snapshot.value = data
     syncCategoryFromUrl()
   } catch {
     errorMsg.value = '数据加载失败，请稍后重试'
@@ -117,9 +115,8 @@ onUnmounted(() => {
 
     <div class="app-body" :class="{ 'has-selection': selectedCategory }">
       <Sidebar
-        :categories="sortedCategories"
-        :data="couponData"
-        :run-time="runTime"
+        :categories="categories"
+        :run-time="snapshot.updated_at"
         :brand-count="brandCount"
         :loading="loading"
         :search="searchTerm"
@@ -129,8 +126,7 @@ onUnmounted(() => {
       />
 
       <CouponPanel
-        :category="selectedCategory"
-        :coupons="selectedCoupons"
+        :category="selectedGroup"
         :loading="loading"
         :error="errorMsg"
         @back="selectCategory(null)"

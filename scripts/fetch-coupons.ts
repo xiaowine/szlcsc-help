@@ -1,5 +1,6 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
+import type { Coupon } from "../src/types";
 
 // 通过 Cloudflare Worker 代理 activity.szlcsc.com
 const COUPON_API =
@@ -22,25 +23,10 @@ interface RawCoupon {
   receiveCustomerNum: number;
 }
 
-interface CouponDetail {
-  coupon_name: string;
-  brand_name: string;
-  brand_id: string;
-  activity_name: string;
-  min_order_amount: number;
-  coupon_amount: number;
-  min_order_after_discount: number;
-  receive_customer_num: number;
-  catalog_groups: string[];
-}
-
-interface SimpleCouponDetail {
-  coupon_name: string;
-  brand_name: string;
-  brand_id: string;
-  min_order_amount: number;
-  coupon_amount: number;
-}
+type SimpleCouponDetail = Pick<
+  Coupon,
+  "coupon_name" | "brand_name" | "brand_id" | "min_order_amount" | "coupon_amount"
+>;
 
 /** 简单并发限制器，等效于 ThreadPoolExecutor(max_workers=N) */
 function createLimiter(limit: number) {
@@ -179,7 +165,7 @@ async function getBrandCategories(brandId: string): Promise<string[]> {
         result?: { searchResult?: { catalogGroup?: { label: string }[] } };
       };
       const groups = data?.result?.searchResult?.catalogGroup ?? [];
-      return groups.map((g) => g.label).sort();
+      return [...new Set(groups.map((g) => g.label))].sort();
     } catch (e) {
       if (attempt < maxRetries) {
         console.warn(`品牌 ${brandId} 分类获取失败，${attempt}次重试: ${e}`);
@@ -212,6 +198,12 @@ function getShanghaITime(): string {
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
+function minimumPay(coupon: RawCoupon): number {
+  const order = Math.round(coupon.minOrderMoney * 100);
+  const discount = Math.round(coupon.couponAmount * 100);
+  return (order - discount) / 100;
+}
+
 async function main() {
   console.log("开始获取优惠券数据...");
 
@@ -221,83 +213,67 @@ async function main() {
 
   const couponMap = couponData?.result?.CouponModelVOListMap ?? {};
 
-  // 过滤有效优惠券（与 Python 逻辑一致）
-  const validCoupons: RawCoupon[] = [];
+  // 同一张券可能出现在多个活动分组，同一品牌也可能有多张券。
+  const unique = new Map<string, RawCoupon>();
   for (const [category, coupons] of Object.entries(couponMap)) {
     if (category === "plus") continue;
     for (const coupon of coupons) {
       if (
-        !coupon.couponName.includes("新人") &&
-        coupon.couponName.includes("品牌")
-      ) {
-        if (coupon.minOrderMoney - coupon.couponAmount <= 15) {
-          validCoupons.push(coupon);
-        }
+        coupon.couponName.includes("新人") ||
+        !coupon.couponName.includes("品牌") ||
+        minimumPay(coupon) > 15
+      ) continue;
+
+      const key = JSON.stringify([
+        coupon.brandIds,
+        coupon.couponName,
+        coupon.couponActivityName,
+        coupon.minOrderMoney,
+        coupon.couponAmount,
+      ]);
+      const previous = unique.get(key);
+      if (!previous || previous.receiveCustomerNum < coupon.receiveCustomerNum) {
+        unique.set(key, coupon);
       }
     }
   }
 
-  console.log(
-    `有效的优惠券：${validCoupons.map((c) => c.couponName).join("、")}`,
+  const validCoupons = [...unique.values()].sort(
+    (a, b) => b.receiveCustomerNum - a.receiveCustomerNum,
   );
   console.log(`总共需要处理 ${validCoupons.length} 个有效优惠券`);
 
-  const classified: Record<string, CouponDetail[]> = {};
   const simple: Record<string, SimpleCouponDetail> = {};
 
   const limit = createLimiter(10);
-  let completed = 0;
+  const categoriesByBrand = new Map<string, Promise<string[]>>();
+  for (const { brandIds } of validCoupons) {
+    if (!categoriesByBrand.has(brandIds)) {
+      categoriesByBrand.set(brandIds, limit(() => getBrandCategories(brandIds)));
+    }
+  }
 
-  await Promise.all(
-    validCoupons.map((coupon) =>
-      limit(async () => {
-        const categories = await getBrandCategories(coupon.brandIds);
-
-        const detail: CouponDetail = {
-          coupon_name: coupon.couponName,
-          brand_name: coupon.brandNames,
-          brand_id: coupon.brandIds,
-          activity_name: coupon.couponActivityName,
-          min_order_amount: coupon.minOrderMoney,
-          coupon_amount: coupon.couponAmount,
-          min_order_after_discount: coupon.minOrderMoney - coupon.couponAmount,
-          receive_customer_num: coupon.receiveCustomerNum,
-          catalog_groups: categories,
-        };
-
-        for (const cat of categories) {
-          (classified[cat] ??= []).push(detail);
-        }
-
-        simple[coupon.brandIds] = {
-          coupon_name: coupon.couponName,
-          brand_name: coupon.brandNames,
-          brand_id: coupon.brandIds,
-          min_order_amount: coupon.minOrderMoney,
-          coupon_amount: coupon.couponAmount,
-        };
-
-        completed++;
-        console.log(
-          `已完成 ${completed}/${validCoupons.length} 个优惠券处理任务`,
-        );
-      }),
-    ),
-  );
-
-  // 按分类名排序（与 Python sorted() 一致）
-  const sortedClassified = Object.fromEntries(
-    Object.entries(classified).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  );
+  const coupons: Coupon[] = [];
+  for (const coupon of validCoupons) {
+    const summary: SimpleCouponDetail = {
+      coupon_name: coupon.couponName,
+      brand_name: coupon.brandNames,
+      brand_id: coupon.brandIds,
+      min_order_amount: coupon.minOrderMoney,
+      coupon_amount: coupon.couponAmount,
+    };
+    simple[coupon.brandIds] ??= summary;
+    const shipping = /运费/.test(coupon.couponName + coupon.couponActivityName);
+    coupons.push({
+      ...summary,
+      activity_name: coupon.couponActivityName,
+      min_order_after_discount: shipping ? null : minimumPay(coupon),
+      receive_customer_num: coupon.receiveCustomerNum,
+      catalog_groups: await categoriesByBrand.get(coupon.brandIds)!,
+    });
+  }
 
   mkdirSync("data", { recursive: true });
-
-  writeFileSync(
-    "data/coupon_details.json",
-    JSON.stringify(sortedClassified),
-    "utf-8",
-  );
-  console.log("优惠券信息已保存到 data/coupon_details.json 文件中");
 
   writeFileSync(
     "data/simple_coupon_details.json",
@@ -309,6 +285,15 @@ async function main() {
   );
 
   const formattedTime = getShanghaITime();
+  // 每张券独占一行，便于有读取上限的工具分段处理。
+  writeFileSync(
+    "data/coupon_details.json",
+    `{"updated_at":"${formattedTime}","total":${coupons.length},"coupons":[\n` +
+      coupons.map((coupon) => JSON.stringify(coupon)).join(",\n") +
+      "\n]}\n",
+    "utf-8",
+  );
+  console.log(`已保存 ${coupons.length} 张优惠券到 data/coupon_details.json`);
   writeFileSync("data/run_time.txt", formattedTime, "utf-8");
   console.log(`运行时间已保存: ${formattedTime}`);
 }

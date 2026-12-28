@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
-import type { Coupon } from "../types";
+import { ref, onMounted } from "vue";
+import type { CouponCategory } from "../types";
 import Icon from "./Icon.vue";
 import { icons, type IconName } from "../icons";
 
@@ -24,20 +24,13 @@ onMounted(async () => {
   }
 });
 
-const props = defineProps<{
-  category: string | null;
-  coupons: Coupon[];
+defineProps<{
+  category?: CouponCategory;
   loading: boolean;
   error: string;
 }>();
 
 const emit = defineEmits<{ back: [] }>();
-
-const sorted = computed(() =>
-  [...props.coupons].sort(
-    (a, b) => b.receive_customer_num - a.receive_customer_num,
-  ),
-);
 
 const panelRef = ref<HTMLElement | null>(null);
 const showTop = ref(false);
@@ -110,25 +103,19 @@ function scrollToTop() {
           <Icon name="arrow-left" />
         </button>
         <div class="panel-head-info">
-          <h2 class="panel-title">{{ category }}</h2>
-          <span class="panel-subtitle"
-            >{{ sorted.length }} 个品牌 · 平均领取
-            {{
-              Math.round(
-                coupons.reduce((s, c) => s + c.receive_customer_num, 0) /
-                  coupons.length,
-              )
-            }}
-            张</span
-          >
+          <h2 class="panel-title">{{ category.name }}</h2>
+          <span class="panel-subtitle">
+            {{ category.brandIds.size }} 个品牌 · {{ category.coupons.length }} 张券 ·
+            平均领取 {{ Math.round(category.received / category.coupons.length) }} 张
+          </span>
         </div>
       </div>
 
       <!-- Coupon items -->
-      <ul class="coupon-list">
+      <ul class="coupon-list" :key="category.name">
         <li
-          v-for="(coupon, index) in sorted"
-          :key="coupon.brand_id"
+          v-for="(coupon, index) in category.coupons"
+          :key="index"
           class="coupon-item"
         >
           <a
@@ -151,7 +138,10 @@ function scrollToTop() {
                   >满¥{{ coupon.min_order_amount }}</span
                 >
               </div>
-              <div class="coupon-min">
+              <div v-if="coupon.min_order_after_discount === null" class="coupon-min">
+                运费抵扣
+              </div>
+              <div v-else class="coupon-min">
                 实付最低¥{{ coupon.min_order_after_discount }}
               </div>
             </div>

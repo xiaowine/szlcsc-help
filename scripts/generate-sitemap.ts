@@ -1,22 +1,21 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import type { CouponSnapshot } from "../src/types";
 
 const siteUrl = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
 if (!siteUrl) throw new Error("SITE_URL is required");
 const dataPath = "data/coupon_details.json";
-const runTimePath = "data/run_time.txt";
-const categories = existsSync(dataPath)
-  ? Object.keys(
-      JSON.parse(readFileSync(dataPath, "utf8")) as Record<string, unknown>,
-    )
-  : [];
-const runTime = existsSync(runTimePath)
-  ? readFileSync(runTimePath, "utf8").trim().split(/\s+/, 1)[0]
-  : "";
-const lastmod = /^\d{4}-\d{2}-\d{2}$/.test(runTime) ? runTime : null;
+const snapshot: CouponSnapshot | null = existsSync(dataPath)
+  ? JSON.parse(readFileSync(dataPath, "utf8"))
+  : null;
+const categories = new Set<string>();
+for (const coupon of snapshot?.coupons ?? []) {
+  for (const category of coupon.catalog_groups) categories.add(category);
+}
+const lastmod = snapshot?.updated_at.split(" ", 1)[0];
 
 const urls = [
   `${siteUrl}/`,
-  ...categories.map(
+  ...[...categories].sort().map(
     (category) => `${siteUrl}/?category=${encodeURIComponent(category)}`,
   ),
 ];
