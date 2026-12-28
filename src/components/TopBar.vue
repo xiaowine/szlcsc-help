@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Icon from "./Icon.vue";
 
-defineEmits<{ 'toggle-info': [] }>()
+defineEmits<{ open: [section: 'info' | 'skill'] }>()
 </script>
 
 <template>
@@ -23,7 +23,11 @@ defineEmits<{ 'toggle-info': [] }>()
       >
         <Icon name="github" />
       </a>
-      <button class="topbar-btn topbar-btn--primary" @click="$emit('toggle-info')">
+      <button class="topbar-btn topbar-btn--skill" aria-haspopup="dialog" @click="$emit('open', 'skill')">
+        <Icon name="microchip" />
+        AI 帮选
+      </button>
+      <button class="topbar-btn topbar-btn--primary" aria-label="使用说明" aria-haspopup="dialog" @click="$emit('open', 'info')">
         <Icon name="circle-info" />
         <span>使用说明</span>
       </button>

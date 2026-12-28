@@ -11,7 +11,8 @@ const loading = ref(true)
 const errorMsg = ref('')
 
 const searchTerm = ref('')
-const infoVisible = ref(false)
+const drawer = ref<'info' | 'skill' | null>(null)
+let drawerTrigger: HTMLElement | null = null
 const selectedCategory = ref<string | null>(null)
 
 const categories = computed(() => {
@@ -89,17 +90,27 @@ async function loadData() {
   }
 }
 
+function openDrawer(section: 'info' | 'skill') {
+  drawerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  drawer.value = section
+}
+
+function restoreFocus() {
+  drawerTrigger?.focus()
+  drawerTrigger = null
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    if (infoVisible.value) infoVisible.value = false
+    if (drawer.value) drawer.value = null
     else if (selectedCategory.value) selectCategory(null)
   }
 }
 
-onMounted(async () => {
-  await loadData()
+onMounted(() => {
   window.addEventListener('popstate', onPopstate)
   document.addEventListener('keydown', onKeydown)
+  loadData()
 })
 
 onUnmounted(() => {
@@ -110,8 +121,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-layout">
-    <TopBar @toggle-info="infoVisible = true" />
+  <div class="app-layout" :inert="drawer !== null">
+    <TopBar @open="openDrawer" />
 
     <div class="app-body" :class="{ 'has-selection': selectedCategory }">
       <Sidebar
@@ -132,8 +143,14 @@ onUnmounted(() => {
         @back="selectCategory(null)"
       />
     </div>
-
-    <InfoModal v-model:visible="infoVisible" />
   </div>
+  <InfoModal
+    :section="drawer"
+    :category="selectedCategory"
+    :updated-at="snapshot.updated_at"
+    @show-skill="drawer = 'skill'"
+    @close="drawer = null"
+    @closed="restoreFocus"
+  />
 </template>
 
